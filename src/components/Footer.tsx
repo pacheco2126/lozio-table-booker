@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { Instagram, Facebook } from "lucide-react";
+import qbiertoLogo from "@/assets/qbierto-logo.svg";
 
 const Footer = () => {
   const { t } = useTranslation();
@@ -94,17 +95,15 @@ const Footer = () => {
           <p className="text-background/40 font-body text-sm">
             {t("footer.copyright", { year: new Date().getFullYear() })}
           </p>
-          <p className="text-background/30 font-body text-xs">
-            Developed by{" "}
-            <a
-              href="https://paciotti.dev"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="hover:text-primary transition-colors underline underline-offset-2"
-            >
-              Paciotti Dev
-            </a>
-          </p>
+          <a
+            href="https://qbierto.es"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-2 text-background/60 hover:text-background font-body text-xs transition-colors"
+          >
+            {t("footer.madeWith")}
+            <img src={qbiertoLogo} alt="Qbierto" width={91} height={22} className="h-[22px] w-auto" />
+          </a>
         </div>
       </div>
     </footer>

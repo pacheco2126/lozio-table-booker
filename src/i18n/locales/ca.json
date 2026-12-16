@@ -138,6 +138,7 @@
   "footer": {
     "description": "Autèntica pizza italiana elaborada amb ingredients frescos i la passió de la nostra família.",
     "copyright": "© {{year}} Pizzeria Lo Zio. Tots els drets reservats.",
+    "madeWith": "Fet amb",
     "rinconHours": "Dll–Dis: 8:00–22:00",
     "corporate": "Corporatiu",
     "ourLocations": "Els nostres locals",

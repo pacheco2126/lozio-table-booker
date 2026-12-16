@@ -138,6 +138,7 @@
   "footer": {
     "description": "Autentica pizza italiana preparata con ingredienti freschi e la passione della nostra famiglia.",
     "copyright": "© {{year}} Pizzeria Lo Zio. Tutti i diritti riservati.",
+    "madeWith": "Realizzato con",
     "rinconHours": "Lun–Sab: 8:00–22:00",
     "corporate": "Corporate",
     "ourLocations": "I nostri locali",
