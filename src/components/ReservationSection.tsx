@@ -1,9 +1,9 @@
 import { useState, useEffect } from "react";
 import { useTranslation } from "react-i18next";
-import { format } from "date-fns";
+import { addDays, format, parseISO } from "date-fns";
 import { es, enUS, ca } from "date-fns/locale";
 import { toast } from "sonner";
-import { AlertTriangle, CalendarIcon, Clock, CheckCircle, Info, Phone } from "lucide-react";
+import { AlertTriangle, CalendarIcon, CalendarOff, Clock, CheckCircle, Info, Phone } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { getUnavailableSlots, MAX_ONLINE_GUESTS, CALL_PHONE } from "@/lib/availability";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -12,6 +12,8 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useIsAdmin } from "@/hooks/useIsAdmin";
+import { useClosedDates } from "@/hooks/useClosedDates";
+import { findClosedDate } from "@/lib/closedDates";
 import { useAuth } from "@/hooks/useAuth";
 import location1 from "@/assets/location-1.jpg";
 
@@ -131,18 +133,35 @@ const ReservationSection = () => {
   const loc = locations.find((l) => l.id === selectedLocation)!;
   const guestsNum = parseInt(guests) || 2;
 
+  const { closedDates } = useClosedDates();
+  const isClosedOn = (d: Date) =>
+    (CLOSED_DAYS[selectedLocation] || []).includes(d.getDay()) ||
+    findClosedDate(closedDates, selectedLocation, format(d, "yyyy-MM-dd")) !== undefined;
+  const dateIsClosed = isClosedOn(date);
+
+  // Special closed days within the bookable window, to tell the customer why they are disabled
+  const todayStr = format(new Date(), "yyyy-MM-dd");
+  const lastBookableStr = format(addDays(new Date(), 30), "yyyy-MM-dd");
+  const upcomingClosures = closedDates.filter(
+    (c) => (c.location === "all" || c.location === selectedLocation) && c.date >= todayStr && c.date <= lastBookableStr,
+  );
+
   // If selected date falls on a closed day for the location, advance to next open day
   useEffect(() => {
-    const closedDays = CLOSED_DAYS[selectedLocation] || [];
-    if (closedDays.length > 0 && closedDays.includes(date.getDay())) {
-      const newDate = new Date(date);
-      for (let i = 0; i < 7; i++) {
-        newDate.setDate(newDate.getDate() + 1);
-        if (!closedDays.includes(newDate.getDay())) break;
-      }
-      setDate(newDate);
+    if (step === "success" || !isClosedOn(date)) return;
+    const newDate = new Date(date);
+    for (let i = 0; i < 60; i++) {
+      newDate.setDate(newDate.getDate() + 1);
+      if (!isClosedOn(newDate)) break;
     }
-  }, [selectedLocation]);
+    setDate(newDate);
+    // The day was closed while filling in the details: let the customer choose again
+    if (step === "details") {
+      setSelectedTime(null);
+      setStep("select");
+      toast.error(t("reservation.closedDate"));
+    }
+  }, [selectedLocation, closedDates, step]);
 
   useEffect(() => {
     const fetchAvailability = async () => {
@@ -238,6 +257,8 @@ const ReservationSection = () => {
         );
         setStep("success");
         toast.success("¡Reserva confirmada!");
+      } else if (data?.error === "closed_date") {
+        toast.error(t("reservation.closedDate"));
       } else if (data?.error === "no_tables") {
         toast.error(data.message);
       } else {
@@ -422,8 +443,7 @@ const ReservationSection = () => {
                             today.setHours(0, 0, 0, 0);
                             const maxDate = new Date(today);
                             maxDate.setDate(today.getDate() + 30);
-                            const closedDays = CLOSED_DAYS[selectedLocation] || [];
-                            return d < today || d > maxDate || closedDays.includes(d.getDay());
+                            return d < today || d > maxDate || isClosedOn(d);
                           }}
                           locale={dfLocale}
                           initialFocus
@@ -433,6 +453,18 @@ const ReservationSection = () => {
                     </Popover>
                   </div>
                 </div>
+
+                {upcomingClosures.length > 0 && (
+                  <div className="flex gap-2 rounded-lg bg-muted p-3 mb-4 font-body text-sm text-foreground">
+                    <CalendarOff className="w-4 h-4 mt-0.5 shrink-0 text-muted-foreground" />
+                    <p>
+                      <strong>{t("reservation.closedDatesTitle")}</strong>{" "}
+                      {upcomingClosures
+                        .map((c) => format(parseISO(c.date), "d MMM", { locale: dfLocale }) + (c.reason ? ` (${c.reason})` : ""))
+                        .join(", ")}
+                    </p>
+                  </div>
+                )}
 
                 <Alert className="border-yellow-500/50 bg-yellow-50 dark:bg-yellow-950/30 mb-4">
                   <AlertTriangle className="h-4 w-4 text-yellow-600 dark:text-yellow-500" />
@@ -474,7 +506,7 @@ const ReservationSection = () => {
                   ) : (
                     <div className="grid grid-cols-3 gap-2">
                       {timeSlots.map((slot) => {
-                        const isUnavailable = unavailableSlots.has(slot);
+                        const isUnavailable = dateIsClosed || unavailableSlots.has(slot);
                         return (
                           <button
                             key={slot}

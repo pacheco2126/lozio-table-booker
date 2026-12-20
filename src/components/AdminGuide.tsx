@@ -87,6 +87,17 @@ const TOPICS: Topic[] = [
         ],
       },
       {
+        q: "¿Cómo cerrar un día concreto (festivo, fin de año, vacaciones)?",
+        a: [
+          "En la pestaña «Reservas» → «Lista», busca el recuadro «Días cerrados» y pulsa «Cerrar un día».",
+          "Toca en el calendario el día o los días que cerráis, elige el local y, si quieres, escribe el motivo (los clientes lo verán).",
+          "Pulsa «Cerrar». Los clientes no podrán elegir ese día al reservar online.",
+          "Para deshacerlo, pulsa «Volver a abrir» junto al día.",
+          "Las reservas que ya existan ese día NO se cancelan solas: avisa a los clientes y cancélalas desde la lista.",
+          "Esta opción NO afecta a los pedidos ni a las reservas manuales.",
+        ],
+      },
+      {
         q: "¿Cuáles son los horarios y limitaciones del sistema de reservas?",
         a: [
           "Horarios disponibles para el cliente: 19:00, 19:30, 20:00, 20:30, 21:00, 21:30, 22:00. En la reserva manual del admin hay además 22:30 y 23:00.",

@@ -29,6 +29,8 @@ import {
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
+import { useClosedDates } from "@/hooks/useClosedDates";
+import { findClosedDate } from "@/lib/closedDates";
 import { getUnavailableSlots } from "@/lib/availability";
 import { usePullToRefresh } from "@/hooks/usePullToRefresh";
 import PullToRefreshIndicator from "@/components/PullToRefreshIndicator";
@@ -129,6 +131,11 @@ const MyReservations = () => {
   const [cancelling, setCancelling] = useState<string[] | null>(null);
   const [cancelConfirm, setCancelConfirm] = useState<GroupedReservation | null>(null);
 
+  const { closedDates } = useClosedDates();
+  const isClosedOn = (location: string, d: Date) =>
+    (CLOSED_DAYS[location] || []).includes(d.getDay()) ||
+    findClosedDate(closedDates, location, format(d, "yyyy-MM-dd")) !== undefined;
+
   useEffect(() => {
     if (!authLoading && !user) navigate("/auth");
   }, [authLoading, user, navigate]);
@@ -227,6 +234,11 @@ const MyReservations = () => {
 
   const handleSaveEdit = async () => {
     if (!editDialog || !user) return;
+    // Check before touching the reservation: the steps below cancel it temporarily.
+    if (isClosedOn(editDialog.location, editDate)) {
+      toast.error(t("reservation.closedDate"));
+      return;
+    }
     setSaving(true);
 
     const primaryId = editDialog.ids[0];
@@ -440,8 +452,7 @@ const MyReservations = () => {
                         today.setHours(0, 0, 0, 0);
                         const maxDate = new Date(today);
                         maxDate.setDate(today.getDate() + 30);
-                        const closedDays = CLOSED_DAYS[editDialog.location] || [];
-                        return d < today || d > maxDate || closedDays.includes(d.getDay());
+                        return d < today || d > maxDate || isClosedOn(editDialog.location, d);
                       }}
                       locale={dfLocale}
                       initialFocus
@@ -454,7 +465,7 @@ const MyReservations = () => {
                 <label className="block font-body text-sm font-bold text-foreground mb-1.5">{t("reservation.selectTime")}</label>
                 <div className="grid grid-cols-4 gap-2">
                   {timeSlots.map((slot) => {
-                    const isUnavailable = unavailableSlots.has(slot);
+                    const isUnavailable = isClosedOn(editDialog.location, editDate) || unavailableSlots.has(slot);
                     return (
                       <button
                         key={slot}

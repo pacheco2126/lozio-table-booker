@@ -6,6 +6,8 @@ import { CalendarIcon, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchAllResult } from "@/lib/pagination";
+import { useClosedDates } from "@/hooks/useClosedDates";
+import { findClosedDate } from "@/lib/closedDates";
 import { ONLINE_TABLE_NAMES } from "@/lib/availability";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Calendar } from "@/components/ui/calendar";
@@ -25,6 +27,8 @@ const AdminManualReservation = ({ onCreated }: Props) => {
   const [submitting, setSubmitting] = useState(false);
   const [form, setForm] = useState({ location: "arrabassada", guest_name: "", email: "", phone: "", guests: "2", time: "20:00", notes: "", source: "phone" });
   const [date, setDate] = useState<Date>(new Date());
+  const { closedDates } = useClosedDates();
+  const closure = findClosedDate(closedDates, form.location, format(date, "yyyy-MM-dd"));
   const [maxCapacity, setMaxCapacity] = useState(48);
 
   useEffect(() => {
@@ -125,6 +129,11 @@ const AdminManualReservation = ({ onCreated }: Props) => {
               </select>
             </div>
           </div>
+          {closure && (
+            <p className="font-body text-sm text-foreground rounded-lg border border-destructive/40 bg-destructive/10 p-3">
+              Este día está marcado como cerrado{closure.reason && ` (${closure.reason})`}. Puedes crear la reserva igualmente.
+            </p>
+          )}
           <div>
             <label className="block font-body text-sm font-bold text-foreground mb-1.5">
               {t("admin.guestsLabel")} * <span className="text-muted-foreground font-normal text-xs">(máx. {maxCapacity})</span>

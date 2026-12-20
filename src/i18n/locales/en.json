@@ -90,6 +90,8 @@
     "date": "Date",
     "selectTime": "Select a time",
     "checkingAvailability": "Checking availability...",
+    "closedDate": "We are closed that day. Please choose another date.",
+    "closedDatesTitle": "Closed on:",
     "maxGuestsError": "Sorry, we cannot accommodate groups of more than {{max}} guests.",
     "largeGroupMessage": "For groups of more than {{max}} people, please call us directly.",
     "durationWarning": "You have",

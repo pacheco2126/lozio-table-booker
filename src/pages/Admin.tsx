@@ -22,6 +22,8 @@ import PushNotificationToggle from "@/components/PushNotificationToggle";
 import AdminUserRoles from "@/components/AdminUserRoles";
 import AdminDiscounts from "@/components/AdminDiscounts";
 import AdminGuide from "@/components/AdminGuide";
+import AdminClosedDates from "@/components/AdminClosedDates";
+import { useClosedDates } from "@/hooks/useClosedDates";
 import FloorPlan from "@/components/FloorPlan";
 import AdminCustomers from "@/components/AdminCustomers";
 import AdminReports from "@/components/AdminReports";
@@ -67,6 +69,7 @@ const Admin = () => {
   const [selectedDate, setSelectedDate] = useState<Date>(new Date());
   const [calendarOpen, setCalendarOpen] = useState(!isMobile);
   const [reservationsEnabled, setReservationsEnabled] = useState(true);
+  const { closedDates, refresh: refreshClosedDates } = useClosedDates();
   const [showToggleDialog, setShowToggleDialog] = useState(false);
   const [pendingToggleValue, setPendingToggleValue] = useState(false);
   const [showCancelledToday, setShowCancelledToday] = useState(false);
@@ -525,6 +528,8 @@ const Admin = () => {
                   />
                 </div>
 
+                <AdminClosedDates closedDates={closedDates} reservations={reservations} onChanged={refreshClosedDates} />
+
                 {/* Stats */}
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                   {[
@@ -563,8 +568,8 @@ const Admin = () => {
                               onSelect={handleDateSelect}
                               locale={es}
                               className={cn("p-3 pointer-events-auto")}
-                              modifiers={{ hasReservation: (d) => reservationDates.has(format(d, "yyyy-MM-dd")) }}
-                              modifiersClassNames={{ hasReservation: "reservation-dot", today: "!bg-primary !text-primary-foreground" }}
+                              modifiers={{ hasReservation: (d) => reservationDates.has(format(d, "yyyy-MM-dd")), closed: (d) => closedDates.some((c) => c.date === format(d, "yyyy-MM-dd")) }}
+                              modifiersClassNames={{ hasReservation: "reservation-dot", closed: "line-through text-destructive", today: "!bg-primary !text-primary-foreground" }}
                             />
                             <div className="px-3 pb-2">
                               <Button size="sm" variant="outline" onClick={handleGoToToday} className="w-full font-body font-bold text-xs">
@@ -582,8 +587,8 @@ const Admin = () => {
                           onSelect={handleDateSelect}
                           locale={es}
                           className={cn("p-3 pointer-events-auto")}
-                          modifiers={{ hasReservation: (d) => reservationDates.has(format(d, "yyyy-MM-dd")) }}
-                          modifiersClassNames={{ hasReservation: "reservation-dot", today: "!bg-primary !text-primary-foreground" }}
+                          modifiers={{ hasReservation: (d) => reservationDates.has(format(d, "yyyy-MM-dd")), closed: (d) => closedDates.some((c) => c.date === format(d, "yyyy-MM-dd")) }}
+                          modifiersClassNames={{ hasReservation: "reservation-dot", closed: "line-through text-destructive", today: "!bg-primary !text-primary-foreground" }}
                         />
                         <div className="px-3 pb-2">
                           <Button size="sm" variant="outline" onClick={handleGoToToday} className="w-full font-body font-bold text-xs">

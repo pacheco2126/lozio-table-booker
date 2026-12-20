@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { CLOSED_DATES_KEY, findClosedDate, parseClosedDates } from "../_shared/closedDates.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -45,6 +46,26 @@ serve(async (req) => {
     const guestsNum = parseInt(guests) || 2;
     if (!isAdmin && (guestsNum < 1 || guestsNum > 10)) {
       throw new Error("El número de comensales debe ser entre 1 y 10 para reservas online.");
+    }
+
+    // Special closed days set by the admin. Admins can still book manually.
+    if (!isAdmin) {
+      const { data: setting, error: settingError } = await supabase
+        .from("site_settings").select("value").eq("key", CLOSED_DATES_KEY).maybeSingle();
+      if (settingError) {
+        console.error("Closed dates error:", settingError);
+        throw new Error("Error checking closed dates");
+      }
+      if (findClosedDate(parseClosedDates(setting?.value), location, String(reservation_date))) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            error: "closed_date",
+            message: "Ese día el restaurante está cerrado. Por favor, elige otra fecha.",
+          }),
+          { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+        );
+      }
     }
 
     // Find available tables using the multi-table DB function

@@ -90,6 +90,8 @@
     "date": "Data",
     "selectTime": "Selecciona una hora",
     "checkingAvailability": "Comprovant disponibilitat...",
+    "closedDate": "Aquest dia estem tancats. Si us plau, tria una altra data.",
+    "closedDatesTitle": "Dies tancats:",
     "maxGuestsError": "Ho sentim, no podem acomodar grups de més de {{max}} persones.",
     "largeGroupMessage": "Per a grups de més de {{max}} persones, si us plau truca'ns directament.",
     "durationWarning": "Disposes de",

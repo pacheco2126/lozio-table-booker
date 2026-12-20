@@ -90,6 +90,8 @@
     "date": "Data",
     "selectTime": "Seleziona un orario",
     "checkingAvailability": "Verifica disponibilità...",
+    "closedDate": "Quel giorno siamo chiusi. Scegli un'altra data.",
+    "closedDatesTitle": "Giorni di chiusura:",
     "maxGuestsError": "Ci dispiace, non possiamo accogliere gruppi di più di {{max}} persone.",
     "largeGroupMessage": "Per gruppi di più di {{max}} persone, chiamaci direttamente.",
     "durationWarning": "Hai a disposizione",
