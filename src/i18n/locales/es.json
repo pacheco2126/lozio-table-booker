@@ -130,6 +130,7 @@
     "cancelError": "Error al cancelar la reserva",
     "editTitle": "Modificar Reserva",
     "editError": "No hay disponibilidad para esa fecha/hora",
+    "editFailed": "No se ha podido modificar. Tu reserva sigue como estaba.",
     "editSuccess": "Reserva modificada correctamente",
     "saving": "Guardando...",
     "saveChanges": "Guardar Cambios",

@@ -130,6 +130,7 @@
     "cancelError": "Errore nell'annullamento della prenotazione",
     "editTitle": "Modifica Prenotazione",
     "editError": "Nessuna disponibilità per quella data/ora",
+    "editFailed": "Non è stato possibile modificarla. La prenotazione è rimasta invariata.",
     "editSuccess": "Prenotazione modificata con successo",
     "saving": "Salvando...",
     "saveChanges": "Salva Modifiche",

@@ -6,7 +6,7 @@ import { es, enUS, ca } from "date-fns/locale";
 import { toast } from "sonner";
 import { CalendarIcon, Clock, Users, X, Edit2, ChevronLeft } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { fetchAllRows, fetchAllResult } from "@/lib/pagination";
+import { fetchAllRows } from "@/lib/pagination";
 import { useAuth } from "@/hooks/useAuth";
 import Navbar from "@/components/Navbar";
 import { Button } from "@/components/ui/button";
@@ -31,7 +31,6 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { cn } from "@/lib/utils";
 import { useClosedDates } from "@/hooks/useClosedDates";
 import { findClosedDate } from "@/lib/closedDates";
-import { getUnavailableSlots } from "@/lib/availability";
 import { usePullToRefresh } from "@/hooks/usePullToRefresh";
 import PullToRefreshIndicator from "@/components/PullToRefreshIndicator";
 
@@ -127,6 +126,7 @@ const MyReservations = () => {
   const [editGuests, setEditGuests] = useState<string>("2");
   const [editNotes, setEditNotes] = useState<string>("");
   const [unavailableSlots, setUnavailableSlots] = useState<Set<string>>(new Set());
+  const [loadingSlots, setLoadingSlots] = useState(false);
   const [saving, setSaving] = useState(false);
   const [cancelling, setCancelling] = useState<string[] | null>(null);
   const [cancelConfirm, setCancelConfirm] = useState<GroupedReservation | null>(null);
@@ -175,20 +175,19 @@ const MyReservations = () => {
   const handleCancel = async (group: GroupedReservation) => {
     setCancelling(group.ids);
     // Cancel all reservation rows in the group
-    for (const id of group.ids) {
-      await supabase
-        .from("reservations")
-        .update({ status: "cancelled" })
-        .eq("id", id)
-        .eq("user_id", user!.id);
-    }
-    toast.success(t("myReservations.cancelSuccess", "Reserva cancelada"));
+    const { error } = await supabase
+      .from("reservations")
+      .update({ status: "cancelled" })
+      .in("id", group.ids)
+      .eq("user_id", user!.id);
+    if (error) toast.error(t("myReservations.cancelError"));
+    else toast.success(t("myReservations.cancelSuccess", "Reserva cancelada"));
     fetchReservations();
     setCancelling(null);
     setCancelConfirm(null);
   };
 
-  const openEdit = async (r: GroupedReservation) => {
+  const openEdit = (r: GroupedReservation) => {
     setEditDialog(r);
     const d = new Date(r.reservation_date + "T00:00:00");
     setEditDate(d);
@@ -197,103 +196,62 @@ const MyReservations = () => {
     // Strip auto-generated group tags like "[Grupo 8p: Mesa 1 + Mesa 2]" from notes
     const cleanNotes = (r.notes || "").replace(/\[Grupo \d+p:[^\]]*\]/g, "").trim();
     setEditNotes(cleanNotes);
-    await loadAvailability(r.location, d, parseInt(r.guests) || 2, r.ids);
+    setUnavailableSlots(new Set());
   };
 
-  const loadAvailability = async (location: string, date: Date, guests: number, excludeIds: string[]) => {
-    const reservationPages = fetchAllResult((from, to) => {
-    const query = supabase
-      .from("reservations")
-      .select("reservation_time, guests, table_id, table_ids")
-      .eq("location", location)
-      .eq("reservation_date", format(date, "yyyy-MM-dd"))
-      .in("status", ["pending", "confirmed"]);
-
-    // Exclude all IDs from the group
-    for (const id of excludeIds) {
-      query.neq("id", id);
-    }
-    return query.order("id").range(from, to);
-    });
-
-    const [resResult, tablesResult] = await Promise.all([
-      reservationPages,
-      fetchAllResult((from, to) => supabase.from("tables").select("id, name, capacity").eq("location", location).eq("is_active", true).order("id").range(from, to)),
-    ]);
-    if (!resResult.error) {
-      const unavailable = getUnavailableSlots(resResult.data || [], timeSlots, guests, tablesResult.data || undefined);
-      setUnavailableSlots(unavailable);
-    }
-  };
-
-  const handleEditDateChange = async (d: Date | undefined) => {
-    if (!d || !editDialog) return;
-    setEditDate(d);
-    await loadAvailability(editDialog.location, d, parseInt(editGuests) || 2, editDialog.ids);
-  };
+  // Free slots come from the database: customers can only read their own reservations.
+  useEffect(() => {
+    if (!editDialog) return;
+    let stale = false;
+    setLoadingSlots(true);
+    (async () => {
+      const { data, error } = await supabase.rpc("available_slots_for_own_reservation", {
+        _ids: editDialog.ids,
+        _date: format(editDate, "yyyy-MM-dd"),
+        _guests: parseInt(editGuests) || 2,
+        _times: timeSlots,
+      });
+      if (stale) return;
+      if (error) console.error("available_slots_for_own_reservation:", error);
+      // On error leave every slot selectable: saving checks availability again.
+      setUnavailableSlots(new Set(error ? [] : timeSlots.filter((s) => !data.includes(s))));
+      setLoadingSlots(false);
+    })();
+    return () => { stale = true; };
+  }, [editDialog, editDate, editGuests]);
 
   const handleSaveEdit = async () => {
     if (!editDialog || !user) return;
-    // Check before touching the reservation: the steps below cancel it temporarily.
     if (isClosedOn(editDialog.location, editDate)) {
       toast.error(t("reservation.closedDate"));
       return;
     }
     setSaving(true);
 
-    const primaryId = editDialog.ids[0];
-    const originalStatus = editDialog.status;
-    const newDate = format(editDate, "yyyy-MM-dd");
-    const newGuests = parseInt(editGuests) || 2;
-
-    // Temporarily cancel all rows so the RPC doesn't count this
-    // reservation's own tables as occupied when recalculating.
-    for (const id of editDialog.ids) {
-      await supabase.from("reservations").update({ status: "cancelled" }).eq("id", id).eq("user_id", user.id);
-    }
-
-    // Find tables for the new configuration.
-    const { data: tableIds, error: rpcError } = await supabase.rpc("find_available_tables_multi", {
-      _location: editDialog.location,
-      _date: newDate,
+    // One transaction in the database: on any error the reservation stays as it was.
+    // Never cancel it here first; customers are not allowed to set it back to confirmed.
+    const { error } = await supabase.rpc("modify_own_reservation", {
+      _ids: editDialog.ids,
+      _date: format(editDate, "yyyy-MM-dd"),
       _time: editTime + ":00",
-      _guests: newGuests,
+      _guests: parseInt(editGuests) || 2,
+      _notes: editNotes.trim(),
     });
+    setSaving(false);
 
-    if (rpcError || !tableIds || tableIds.length === 0) {
-      // Revert: restore original status so the reservation is not lost.
-      for (const id of editDialog.ids) {
-        await supabase.from("reservations").update({ status: originalStatus }).eq("id", id).eq("user_id", user.id);
+    if (error) {
+      if (error.message === "no_tables") toast.error(t("myReservations.editError"));
+      else if (error.message === "closed_date") toast.error(t("reservation.closedDate"));
+      else {
+        console.error("modify_own_reservation:", error);
+        toast.error(t("myReservations.editFailed"));
       }
-      toast.error(t("myReservations.editError", "No hay disponibilidad para esa fecha/hora"));
-      setSaving(false);
       return;
     }
-
-    // Build notes: re-add group tag only if multi-table, without duplicating.
-    const { data: tablesData } = await supabase.from("tables").select("id, name").in("id", tableIds);
-    const tableNames = tablesData?.map((t: any) => t.name).join(" + ") || "";
-    const notesValue = tableIds.length > 1
-      ? `[Grupo ${newGuests}p: ${tableNames}]${editNotes ? " " + editNotes : ""}`.trim()
-      : editNotes.trim() || null;
-
-    // Update the primary row in-place — no new reservation created.
-    await supabase.from("reservations").update({
-      reservation_date: newDate,
-      reservation_time: editTime + ":00",
-      guests: editGuests,
-      notes: notesValue,
-      table_id: tableIds[0],
-      table_ids: tableIds,
-      status: originalStatus,
-    }).eq("id", primaryId).eq("user_id", user.id);
-
-    // Legacy extra rows (2-row old bookings) remain cancelled — primary row has all info.
 
     toast.success(t("myReservations.editSuccess", "Reserva modificada correctamente"));
     setEditDialog(null);
     fetchReservations();
-    setSaving(false);
   };
 
   const statusLabel = (status: string) => {
@@ -446,7 +404,7 @@ const MyReservations = () => {
                     <Calendar
                       mode="single"
                       selected={editDate}
-                      onSelect={handleEditDateChange}
+                      onSelect={(d) => d && setEditDate(d)}
                       disabled={(d) => {
                         const today = new Date();
                         today.setHours(0, 0, 0, 0);
@@ -510,9 +468,13 @@ const MyReservations = () => {
                 />
               </div>
 
+              {!loadingSlots && unavailableSlots.has(editTime) && (
+                <p role="alert" className="font-body text-sm text-destructive">{t("myReservations.editError")}</p>
+              )}
+
               <Button
                 onClick={handleSaveEdit}
-                disabled={saving || !editTime}
+                disabled={saving || loadingSlots || !editTime || unavailableSlots.has(editTime)}
                 className="w-full font-body font-bold"
               >
                 {saving ? t("myReservations.saving", "Guardando...") : t("myReservations.saveChanges", "Guardar Cambios")}

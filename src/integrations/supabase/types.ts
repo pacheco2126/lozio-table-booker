@@ -1106,6 +1106,15 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      available_slots_for_own_reservation: {
+        Args: {
+          _date: string
+          _guests: number
+          _ids: string[]
+          _times: string[]
+        }
+        Returns: string[]
+      }
       can_access_store: {
         Args: { _store: string; _user_id: string }
         Returns: boolean
@@ -1179,6 +1188,16 @@ export type Database = {
           roles: Database["public"]["Enums"]["app_role"][]
           user_id: string
         }[]
+      }
+      modify_own_reservation: {
+        Args: {
+          _date: string
+          _guests: number
+          _ids: string[]
+          _notes: string
+          _time: string
+        }
+        Returns: undefined
       }
       move_to_dlq: {
         Args: {

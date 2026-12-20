@@ -230,7 +230,7 @@ const Admin = () => {
       : editNotes.trim() || null;
 
     // Update the primary row in-place — no new reservation is created.
-    await supabase.from("reservations").update({
+    const { error: updateError } = await supabase.from("reservations").update({
       guest_name: editName.trim(),
       phone: editPhone.trim(),
       reservation_date: newDate,
@@ -241,6 +241,15 @@ const Admin = () => {
       table_ids: tableIds,
       status: originalStatus,
     }).eq("id", primaryId);
+
+    if (updateError) {
+      // Revert: otherwise the temporary cancellation would stick.
+      await supabase.from("reservations").update({ status: originalStatus }).in("id", editReservation.allIds);
+      toast.error("No se pudo modificar la reserva");
+      setEditSaving(false);
+      fetchReservations();
+      return;
+    }
 
     // If this was a legacy 2-row booking, keep the extra rows cancelled.
     // (they are already cancelled from the temp step above)

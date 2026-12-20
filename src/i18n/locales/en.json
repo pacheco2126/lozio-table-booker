@@ -130,6 +130,7 @@
     "cancelError": "Error cancelling reservation",
     "editTitle": "Modify Reservation",
     "editError": "No availability for that date/time",
+    "editFailed": "We couldn't change it. Your reservation is unchanged.",
     "editSuccess": "Reservation modified successfully",
     "saving": "Saving...",
     "saveChanges": "Save Changes",

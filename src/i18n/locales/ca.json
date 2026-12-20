@@ -130,6 +130,7 @@
     "cancelError": "Error en cancel·lar la reserva",
     "editTitle": "Modificar Reserva",
     "editError": "No hi ha disponibilitat per a aquesta data/hora",
+    "editFailed": "No s'ha pogut modificar. La teva reserva segueix com estava.",
     "editSuccess": "Reserva modificada correctament",
     "saving": "Desant...",
     "saveChanges": "Desar Canvis",
